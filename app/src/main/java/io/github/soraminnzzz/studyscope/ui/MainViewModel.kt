@@ -33,6 +33,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val period = MutableStateFlow(Period.DAYS_7)
 
+    /** 下のタブ（0=記録）。ウィジェットの停止で記録タブに切り替えるため ViewModel に置く。 */
+    val tab = MutableStateFlow(0)
+
     /** 分析で1つだけ大きく見ている指標。null なら全部を並べる。 */
     val focusedMetric = MutableStateFlow<Metric?>(null)
 

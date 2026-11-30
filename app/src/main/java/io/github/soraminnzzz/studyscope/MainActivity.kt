@@ -1,7 +1,9 @@
 package io.github.soraminnzzz.studyscope
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
@@ -12,12 +14,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.soraminnzzz.studyscope.ui.AnalyticsScreen
 import io.github.soraminnzzz.studyscope.ui.HistoryScreen
 import io.github.soraminnzzz.studyscope.ui.MainViewModel
@@ -33,20 +32,27 @@ private enum class Tab(val label: String, @param:DrawableRes val icon: Int) {
 }
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** ウィジェットの「停止」から開かれたとき true。 */
+        const val EXTRA_STOP_TIMER = "stop_timer"
+    }
+
+    private val vm: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             StudyScopeTheme {
-                val vm: MainViewModel = viewModel()
-                var tab by rememberSaveable { mutableIntStateOf(0) }
+                val tab by vm.tab.collectAsStateWithLifecycle()
                 Scaffold(
                     bottomBar = {
                         NavigationBar {
                             Tab.entries.forEachIndexed { i, t ->
                                 NavigationBarItem(
                                     selected = tab == i,
-                                    onClick = { tab = i },
+                                    onClick = { vm.tab.value = i },
                                     icon = { Icon(painterResource(t.icon), contentDescription = null) },
                                     label = { Text(t.label) },
                                 )
@@ -63,6 +69,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** ウィジェットの停止: すぐ止めて保存し、記録タブで問題数を聞く。 */
+    private fun handleIntent(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_STOP_TIMER, false)) {
+            intent.removeExtra(EXTRA_STOP_TIMER)
+            vm.tab.value = 0
+            vm.stopTimer()
         }
     }
 }
