@@ -8,6 +8,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.DpSize
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -31,6 +34,7 @@ import androidx.glance.background
 import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -51,7 +55,10 @@ import io.github.soraminnzzz.studyscope.analytics.Period
 import io.github.soraminnzzz.studyscope.analytics.Totals
 import io.github.soraminnzzz.studyscope.analytics.analyze
 import io.github.soraminnzzz.studyscope.analytics.change
+import io.github.soraminnzzz.studyscope.data.ProblemLog
 import io.github.soraminnzzz.studyscope.data.RunningTimer
+import io.github.soraminnzzz.studyscope.data.StudySession
+import kotlinx.coroutines.flow.combine
 import io.github.soraminnzzz.studyscope.ui.formatAccuracy
 import io.github.soraminnzzz.studyscope.ui.formatChange
 import io.github.soraminnzzz.studyscope.ui.formatDuration
@@ -76,22 +83,34 @@ private val LABEL_WIDTH = 150.dp
 
 /** 4×2 のウィジェット。直近7日の学習時間・問題数・正答率を1つのグラフに重ね、右に色の説明を置く。 */
 class StudyWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Exact
+    // 4×2 の実際の大きさは端末で違うので、候補から入る一番大きいものを選ばせる（LocalSize がその大きさになる）。
+    override val sizeMode = SizeMode.Responsive(
+        setOf(
+            DpSize(250.dp, 110.dp),
+            DpSize(280.dp, 130.dp),
+            DpSize(310.dp, 150.dp),
+            DpSize(340.dp, 170.dp),
+            DpSize(380.dp, 190.dp),
+        )
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val data = load(context)
-        provideContent { GlanceTheme { Content(data) } }
+        val repo = (context.applicationContext as StudyScopeApp).repository
+        val flow = combine(repo.sessions, repo.problemLogs, repo.runningTimer) { s, l, t -> compute(repo.now(), s, l, t) }
+        val initial = flow.first()
+        provideContent {
+            // 表示している間に記録が変わったら、その場で描き直す
+            val data by flow.collectAsState(initial)
+            GlanceTheme { Content(data) }
+        }
     }
 
-    private suspend fun load(context: Context): WidgetData {
-        val repo = (context.applicationContext as StudyScopeApp).repository
-        val now = Instant.ofEpochMilli(repo.now())
-        val sessions = repo.sessions.first()
-        val logs = repo.problemLogs.first()
+    private fun compute(nowMs: Long, sessions: List<StudySession>, logs: List<ProblemLog>, timer: RunningTimer?): WidgetData {
+        val now = Instant.ofEpochMilli(nowMs)
         val zone = ZoneId.systemDefault()
         return WidgetData(
             today = analyze(sessions, logs, Period.TODAY, now, zone).current,
-            timer = repo.runningTimer.first(),
+            timer = timer,
             week = analyze(sessions, logs, Period.DAYS_7, now, zone),
         )
     }
@@ -174,6 +193,7 @@ class StudyWidget : GlanceAppWidget() {
         Image(
             provider = ImageProvider(bmp),
             contentDescription = "直近7日の学習時間・問題数・正答率",
+            contentScale = ContentScale.Fit,
             modifier = modifier.height(heightDp.dp),
         )
     }
