@@ -29,10 +29,9 @@ fun SettingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("設定", style = MaterialTheme.typography.headlineSmall)
-        Text("試験日", style = MaterialTheme.typography.titleSmall)
         OutlinedTextField(
             input, { input = it },
-            label = { Text("例: 2027-01-20") },
+            label = { Text("試験日（例: 2027-01-20）") },
             singleLine = true,
             isError = input.isNotBlank() && parsed == null,
             modifier = Modifier.fillMaxWidth(),
@@ -41,11 +40,5 @@ fun SettingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             Button(enabled = parsed != null, onClick = { vm.setExamDate(parsed) }) { Text("保存") }
             OutlinedButton(enabled = examDate != null, onClick = { vm.setExamDate(null) }) { Text("消す") }
         }
-        Text("アナリティクスの画面に「試験まで あと◯日」が出ます。", style = MaterialTheme.typography.bodySmall)
-        Text(
-            "記録は今はこの端末の中だけに保存しています。サーバーとの同期は今後追加します。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

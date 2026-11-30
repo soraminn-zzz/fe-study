@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.soraminnzzz.studyscope.data.Category
 import io.github.soraminnzzz.studyscope.data.ProblemLog
 import io.github.soraminnzzz.studyscope.data.StudySession
 import java.time.Instant
@@ -69,19 +68,12 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                     when (e) {
                         is Entry.S -> ListItem(
                             modifier = Modifier.fillMaxWidth().clickable { editSession = e.s },
-                            supportingContent = {
-                                Text("${formatTime(e.s.startedAt)}〜${formatTime(e.s.endedAt)}" +
-                                    if (e.s.note.isNotBlank()) "  ${e.s.note}" else "")
-                            },
-                        ) { Text("${formatDuration(e.s.durationMs)}  ${Category.fromCode(e.s.category).label}") }
+                            trailingContent = { Text("${formatTime(e.s.startedAt)}〜${formatTime(e.s.endedAt)}") },
+                        ) { Text(formatDuration(e.s.durationMs)) }
                         is Entry.P -> ListItem(
                             modifier = Modifier.fillMaxWidth().clickable { editLog = e.p },
-                            supportingContent = {
-                                Text(formatTime(e.p.recordedAt) + if (e.p.source.isNotBlank()) "  ${e.p.source}" else "")
-                            },
-                        ) {
-                            Text("${e.p.solved}問中${e.p.correct}問正解（${formatAccuracy(e.p.correct.toDouble() / e.p.solved)}）  ${Category.fromCode(e.p.category).label}")
-                        }
+                            trailingContent = { Text(formatTime(e.p.recordedAt)) },
+                        ) { Text("${e.p.solved}問中${e.p.correct}問正解（${formatAccuracy(e.p.correct.toDouble() / e.p.solved)}）") }
                     }
                     HorizontalDivider()
                 }
@@ -92,7 +84,7 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     editSession?.let { s ->
         SessionEditDialog(
             initial = s, now = vm.now(),
-            onSave = { start, end, c, note -> vm.saveSession(s.id, start, end, c, note); editSession = null },
+            onSave = { start, end -> vm.saveSession(s.id, start, end); editSession = null },
             onDelete = { vm.deleteSession(s.id); editSession = null },
             onDismiss = { editSession = null },
         )
@@ -100,7 +92,7 @@ fun HistoryScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     editLog?.let { l ->
         ProblemEditDialog(
             initial = l, now = vm.now(),
-            onSave = { at, c, solved, correct, src -> vm.saveProblemLog(l.id, l.sessionId, at, c, solved, correct, src); editLog = null },
+            onSave = { at, solved, correct -> vm.saveProblemLog(l.id, l.sessionId, at, solved, correct); editLog = null },
             onDelete = { vm.deleteProblemLog(l.id); editLog = null },
             onDismiss = { editLog = null },
         )

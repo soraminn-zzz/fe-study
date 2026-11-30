@@ -63,7 +63,7 @@ fun formatChange(change: Change): String = when (change) {
             else -> "± 0pt"
         }
     }
-    Change.None -> "前の期間の記録なし"
+    Change.None -> "前回 記録なし"
 }
 
 private val timeFormat = DateTimeFormatter.ofPattern("H:mm")

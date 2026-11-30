@@ -14,8 +14,6 @@ data class StudySession(
     @PrimaryKey val id: String,
     val startedAt: Long,
     val endedAt: Long,
-    val category: String,
-    val note: String = "",
     val updatedAt: Long,
     val deleted: Boolean = false,
 ) {
@@ -28,10 +26,8 @@ data class ProblemLog(
     @PrimaryKey val id: String,
     val sessionId: String? = null,
     val recordedAt: Long,
-    val category: String,
     val solved: Int,
     val correct: Int,
-    val source: String = "",
     val updatedAt: Long,
     val deleted: Boolean = false,
 )

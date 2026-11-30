@@ -1,6 +1,5 @@
 package io.github.soraminnzzz.studyscope.analytics
 
-import io.github.soraminnzzz.studyscope.data.Category
 import io.github.soraminnzzz.studyscope.data.ProblemLog
 import io.github.soraminnzzz.studyscope.data.StudySession
 import org.junit.Assert.assertEquals
@@ -15,11 +14,11 @@ class AnalyticsTest {
     private fun t(s: String): Long = LocalDateTime.parse(s).atZone(zone).toInstant().toEpochMilli()
     private val now = LocalDateTime.parse("2026-11-30T15:00").atZone(zone).toInstant()
 
-    private fun session(start: String, end: String, cat: Category = Category.TECHNOLOGY, deleted: Boolean = false) =
-        StudySession(id = start, startedAt = t(start), endedAt = t(end), category = cat.code, updatedAt = 0, deleted = deleted)
+    private fun session(start: String, end: String, deleted: Boolean = false) =
+        StudySession(id = start, startedAt = t(start), endedAt = t(end), updatedAt = 0, deleted = deleted)
 
-    private fun log(at: String, solved: Int, correct: Int, cat: Category = Category.TECHNOLOGY) =
-        ProblemLog(id = at, recordedAt = t(at), category = cat.code, solved = solved, correct = correct, updatedAt = 0)
+    private fun log(at: String, solved: Int, correct: Int) =
+        ProblemLog(id = at, recordedAt = t(at), solved = solved, correct = correct, updatedAt = 0)
 
     @Test
     fun todayIsSplitIntoHoursAndComparedWithYesterday() {
@@ -65,20 +64,13 @@ class AnalyticsTest {
     }
 
     @Test
-    fun byCategoryCoversCurrentPeriodOnly() {
+    fun recordsOutsideBothPeriodsAreIgnored() {
         val r = analyze(
-            sessions = listOf(
-                session("2026-11-30T09:00", "2026-11-30T10:00", Category.ALGORITHM),
-                session("2026-11-20T09:00", "2026-11-20T10:00", Category.ALGORITHM),
-            ),
-            logs = listOf(log("2026-11-30T10:00", 4, 3, Category.SECURITY)),
-            period = Period.DAYS_7, now = now, zone = zone,
+            sessions = listOf(session("2026-11-01T09:00", "2026-11-01T10:00")),
+            logs = emptyList(), period = Period.DAYS_7, now = now, zone = zone,
         )
-        val algo = r.byCategory.first { it.category == Category.ALGORITHM }.totals
-        val sec = r.byCategory.first { it.category == Category.SECURITY }.totals
-        assertEquals(60 * 60_000L, algo.studyMs)
-        assertEquals(4, sec.solved)
-        assertEquals(Category.entries.size, r.byCategory.size)
+        assertEquals(Totals.ZERO, r.current)
+        assertEquals(Totals.ZERO, r.previous)
     }
 
     @Test

@@ -3,8 +3,6 @@ package io.github.soraminnzzz.studyscope.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,9 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -36,7 +32,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.soraminnzzz.studyscope.analytics.Bucket
-import io.github.soraminnzzz.studyscope.analytics.CategoryStat
 import io.github.soraminnzzz.studyscope.analytics.Metric
 import io.github.soraminnzzz.studyscope.ui.theme.LocalChartColors
 import kotlin.math.ceil
@@ -52,9 +47,23 @@ private fun niceMax(v: Double, metric: Metric): Double {
     return steps.firstOrNull { it >= v } ?: (ceil(v / 100) * 100)
 }
 
+/** 凡例（今＝実線、前＝点線）。 */
+@Composable
+fun ChartLegend(modifier: Modifier = Modifier) {
+    val colors = LocalChartColors.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        LegendSwatch(colors.current, dashed = false)
+        Text("今の期間", style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.width(16.dp))
+        LegendSwatch(colors.previous, dashed = true)
+        Text("前の期間", style = MaterialTheme.typography.labelMedium)
+    }
+}
+
 /**
  * 今の期間（青の実線）と前の期間（灰色の点線）を重ねた折れ線グラフ。
- * タップ・横になぞると、その位置の値を上に表示する。
+ * [compact] は一覧用の小さい形（目盛り・操作なし）。
+ * 大きい形では、タップ・横になぞるとその位置の値を上に出す。
  */
 @Composable
 fun ComparisonChart(
@@ -62,73 +71,71 @@ fun ComparisonChart(
     previous: List<Bucket>,
     metric: Metric,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val colors = LocalChartColors.current
-    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = textColor)
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val measurer = rememberTextMeasurer()
     val n = current.size
     val cur = current.map { it.totals.value(metric) }
     val prev = previous.map { it.totals.value(metric) }
     val top = niceMax((cur + prev).filterNotNull().maxOrNull() ?: 0.0, metric)
     var selected by remember(n, metric) { mutableStateOf<Int?>(null) }
+    val leftDp = if (compact) 0.dp else 44.dp
+    val rightDp = if (compact) 4.dp else 8.dp
 
     Column(modifier) {
-        // 選んだ位置の値（凡例も兼ねる）
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LegendSwatch(colors.current, dashed = false)
+        if (!compact) {
             Text(
-                selected?.let { "${current[it].label}  ${formatMetricValue(metric, cur[it])}" } ?: "今の期間",
+                selected?.let {
+                    "${current[it].label}  ${formatMetricValue(metric, cur[it])}　／　前 ${previous[it].label}  ${formatMetricValue(metric, prev[it])}"
+                } ?: "グラフを触ると値が出ます",
                 style = MaterialTheme.typography.labelMedium,
+                color = if (selected == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.width(16.dp))
-            LegendSwatch(colors.previous, dashed = true)
-            Text(
-                selected?.let { "${previous[it].label}  ${formatMetricValue(metric, prev[it])}" } ?: "前の期間",
-                style = MaterialTheme.typography.labelMedium,
-            )
+            Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(8.dp))
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(200.dp)
+        var canvas = Modifier.fillMaxWidth().height(if (compact) 72.dp else 220.dp)
+        if (!compact) {
+            canvas = canvas
                 .pointerInput(n) {
-                    detectTapGestures { o ->
-                        selected = indexAt(o.x, 44.dp.toPx(), size.width - 8.dp.toPx(), n)
-                    }
+                    detectTapGestures { o -> selected = indexAt(o.x, leftDp.toPx(), size.width - rightDp.toPx(), n) }
                 }
                 .pointerInput(n) {
                     detectHorizontalDragGestures { change, _ ->
-                        selected = indexAt(change.position.x, 44.dp.toPx(), size.width - 8.dp.toPx(), n)
+                        selected = indexAt(change.position.x, leftDp.toPx(), size.width - rightDp.toPx(), n)
                     }
                 }
-        ) {
-            val left = 44.dp.toPx()
-            val bottom = size.height - 20.dp.toPx()
-            val topY = 8.dp.toPx()
-            val right = size.width - 8.dp.toPx()
+        }
+        Canvas(canvas) {
+            val left = leftDp.toPx()
+            val right = size.width - rightDp.toPx()
+            val topY = if (compact) 4.dp.toPx() else 8.dp.toPx()
+            val bottom = size.height - if (compact) 2.dp.toPx() else 20.dp.toPx()
             fun x(i: Int) = if (n <= 1) (left + right) / 2 else left + (right - left) * i / (n - 1)
             fun y(v: Double) = (bottom - (bottom - topY) * (v / top)).toFloat()
 
-            // 目盛り線（控えめに）と値ラベル
-            for (k in 0..2) {
-                val v = top * k / 2
-                drawLine(colors.grid, Offset(left, y(v)), Offset(right, y(v)), strokeWidth = 1.dp.toPx())
-                val t = measurer.measure(formatAxis(metric, v), labelStyle)
-                drawText(t, topLeft = Offset(left - t.size.width - 6.dp.toPx(), y(v) - t.size.height / 2))
-            }
-            // 横軸ラベル（間引く）
-            val step = if (n == 24) 6 else max(1, ceil(n / 7.0).toInt())
-            for (i in 0 until n step step) {
-                val t = measurer.measure(current[i].label, labelStyle)
-                drawText(t, topLeft = Offset(x(i) - t.size.width / 2, bottom + 4.dp.toPx()))
-            }
-            selected?.let { i ->
-                drawLine(colors.grid, Offset(x(i), topY), Offset(x(i), bottom), strokeWidth = 2.dp.toPx())
+            if (compact) {
+                drawLine(colors.grid, Offset(left, bottom), Offset(right, bottom), strokeWidth = 1.dp.toPx())
+            } else {
+                for (k in 0..2) {
+                    val v = top * k / 2
+                    drawLine(colors.grid, Offset(left, y(v)), Offset(right, y(v)), strokeWidth = 1.dp.toPx())
+                    val t = measurer.measure(formatAxis(metric, v), labelStyle)
+                    drawText(t, topLeft = Offset(left - t.size.width - 6.dp.toPx(), y(v) - t.size.height / 2))
+                }
+                val step = if (n == 24) 6 else max(1, ceil(n / 7.0).toInt())
+                for (i in 0 until n step step) {
+                    val t = measurer.measure(current[i].label, labelStyle)
+                    val tx = (x(i) - t.size.width / 2).coerceIn(0f, size.width - t.size.width)
+                    drawText(t, topLeft = Offset(tx, bottom + 4.dp.toPx()))
+                }
+                selected?.let { i ->
+                    drawLine(colors.grid, Offset(x(i), topY), Offset(x(i), bottom), strokeWidth = 2.dp.toPx())
+                }
             }
             drawSeries(prev, ::x, ::y, colors.previous, dashed = true, dots = false, selected = selected)
-            drawSeries(cur, ::x, ::y, colors.current, dashed = false, dots = n <= 14, selected = selected)
+            drawSeries(cur, ::x, ::y, colors.current, dashed = false, dots = !compact && n <= 14, selected = selected)
         }
     }
 }
@@ -182,38 +189,5 @@ private fun LegendSwatch(color: Color, dashed: Boolean) {
             strokeWidth = 2.dp.toPx(),
             pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null,
         )
-    }
-}
-
-/** 分野別の横棒。正答率のときは 0〜100% の割合で描く。 */
-@Composable
-fun CategoryBars(stats: List<CategoryStat>, metric: Metric, modifier: Modifier = Modifier) {
-    val colors = LocalChartColors.current
-    val values = stats.map { it.totals.value(metric) }
-    val maxV = if (metric == Metric.ACCURACY) 100.0 else (values.filterNotNull().maxOrNull() ?: 0.0)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        stats.forEachIndexed { i, s ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.category.label, Modifier.width(104.dp), style = MaterialTheme.typography.bodySmall)
-                Box(Modifier.weight(1f).height(12.dp)) {
-                    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-                        drawRoundRect(colors.grid, size = size, cornerRadius = CornerRadius(4.dp.toPx()))
-                        val v = values[i] ?: 0.0
-                        if (maxV > 0 && v > 0) {
-                            drawRoundRect(
-                                colors.bar,
-                                size = Size((size.width * (v / maxV)).toFloat().coerceAtLeast(4.dp.toPx()), size.height),
-                                cornerRadius = CornerRadius(4.dp.toPx()),
-                            )
-                        }
-                    }
-                }
-                Text(
-                    formatMetricValue(metric, values[i]),
-                    Modifier.width(80.dp).padding(start = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
     }
 }

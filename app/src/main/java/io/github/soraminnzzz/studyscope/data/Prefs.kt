@@ -13,16 +13,14 @@ import java.time.LocalDate
 private val Context.dataStore by preferencesDataStore(name = "prefs")
 
 /** 計測中のストップウォッチ。開始時刻だけを保存するので、アプリが終了しても計測は続く。 */
-data class RunningTimer(val startedAt: Long, val category: Category)
+data class RunningTimer(val startedAt: Long)
 
 class Prefs(private val context: Context) {
     private val timerStart = longPreferencesKey("timer_started_at")
-    private val timerCategory = stringPreferencesKey("timer_category")
     private val examDateKey = stringPreferencesKey("exam_date")
 
     val runningTimer: Flow<RunningTimer?> = context.dataStore.data.map { p ->
-        val start = p[timerStart] ?: return@map null
-        RunningTimer(start, Category.fromCode(p[timerCategory] ?: ""))
+        p[timerStart]?.let { RunningTimer(it) }
     }
 
     val examDate: Flow<LocalDate?> = context.dataStore.data.map { p ->
@@ -33,13 +31,7 @@ class Prefs(private val context: Context) {
 
     suspend fun setTimer(timer: RunningTimer?) {
         context.dataStore.edit { p ->
-            if (timer == null) {
-                p.remove(timerStart)
-                p.remove(timerCategory)
-            } else {
-                p[timerStart] = timer.startedAt
-                p[timerCategory] = timer.category.code
-            }
+            if (timer == null) p.remove(timerStart) else p[timerStart] = timer.startedAt
         }
     }
 

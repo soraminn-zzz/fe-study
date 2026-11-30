@@ -1,6 +1,5 @@
 package io.github.soraminnzzz.studyscope.analytics
 
-import io.github.soraminnzzz.studyscope.data.Category
 import io.github.soraminnzzz.studyscope.data.ProblemLog
 import io.github.soraminnzzz.studyscope.data.StudySession
 import java.time.Instant
@@ -41,15 +40,12 @@ data class Totals(val studyMs: Long, val solved: Int, val correct: Int) {
 /** グラフの1区間（今日は1時間、それ以外は1日）。[label] は横軸の表示。 */
 data class Bucket(val startMs: Long, val endMs: Long, val label: String, val totals: Totals)
 
-data class CategoryStat(val category: Category, val totals: Totals)
-
 data class AnalyticsResult(
     val period: Period,
     val current: Totals,
     val previous: Totals,
     val currentBuckets: List<Bucket>,
     val previousBuckets: List<Bucket>,
-    val byCategory: List<CategoryStat>,
 )
 
 /** 前の期間との比較の表示用。 */
@@ -116,27 +112,12 @@ fun analyze(
 
     val currentBuckets = buckets(currentStartDay)
     val previousBuckets = buckets(previousStartDay)
-    val curStart = currentBuckets.first().startMs
-    val curEnd = currentBuckets.last().endMs
-
-    val byCategory = Category.entries.map { cat ->
-        CategoryStat(
-            cat,
-            totalsIn(
-                liveSessions.filter { it.category == cat.code },
-                liveLogs.filter { it.category == cat.code },
-                curStart, curEnd,
-            ),
-        )
-    }
-
     return AnalyticsResult(
         period = period,
         current = currentBuckets.fold(Totals.ZERO) { a, b -> a + b.totals },
         previous = previousBuckets.fold(Totals.ZERO) { a, b -> a + b.totals },
         currentBuckets = currentBuckets,
         previousBuckets = previousBuckets,
-        byCategory = byCategory,
     )
 }
 
