@@ -3,6 +3,8 @@ package io.github.soraminnzzz.studyscope.widget
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -21,6 +23,7 @@ import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
@@ -48,6 +51,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import io.github.soraminnzzz.studyscope.MainActivity
+import io.github.soraminnzzz.studyscope.R
 import io.github.soraminnzzz.studyscope.StudyScopeApp
 import io.github.soraminnzzz.studyscope.analytics.AnalyticsResult
 import io.github.soraminnzzz.studyscope.analytics.Metric
@@ -62,7 +66,6 @@ import kotlinx.coroutines.flow.combine
 import io.github.soraminnzzz.studyscope.ui.formatAccuracy
 import io.github.soraminnzzz.studyscope.ui.formatChange
 import io.github.soraminnzzz.studyscope.ui.formatDuration
-import io.github.soraminnzzz.studyscope.ui.formatTime
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.ZoneId
@@ -141,12 +144,21 @@ class StudyWidget : GlanceAppWidget() {
         val context = LocalContext.current
         val t = data.timer
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (t == null) "今日 ${formatDuration(data.today.studyMs)}" else "計測中 ${formatTime(t.startedAt)}〜",
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-                modifier = GlanceModifier.defaultWeight(),
-            )
+            if (t == null) {
+                Text(
+                    "今日 ${formatDuration(data.today.studyMs)}",
+                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            } else {
+                // 経過時間は Chronometer に任せる（ランチャー側で毎秒進むので、ウィジェットを描き直さなくてよい）
+                val views = RemoteViews(context.packageName, R.layout.widget_chronometer).apply {
+                    val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - t.startedAt)
+                    setChronometer(R.id.chronometer, base, "計測中 %s", true)
+                }
+                Box(GlanceModifier.defaultWeight()) { AndroidRemoteViews(views) }
+            }
             val action: Action = if (t == null) {
                 actionRunCallback<StartTimerAction>()
             } else {
