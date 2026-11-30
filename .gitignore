@@ -24,3 +24,5 @@ Thumbs.db
 /server/.cache/
 /server/.env
 /keystore.properties
+# 手元だけのアイコン（著作物の画像なので公開しない）。ないときは main の棒グラフのアイコンになる
+/app/src/release/res/
