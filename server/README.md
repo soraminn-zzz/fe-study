@@ -14,8 +14,9 @@
 
 1. `cp .env.example .env` して、`POSTGRES_PASSWORD` と `SYNC_TOKEN`（`openssl rand -hex 32`）を入れる。
 2. `sh scripts/tools.sh up` … サーバーと DB を起動（`127.0.0.1:8090`）。Docker Desktop が起動すれば自動で再開する（`restart: unless-stopped`）。
-3. Tailscale を PC とスマホに入れて、同じアカウントでログインする。管理画面で MagicDNS と HTTPS 証明書を有効にする。
-4. PC で `tailscale serve --bg 8090` … `https://<PC名>.<tailnet名>.ts.net` が `127.0.0.1:8090` につながる。
+3. Tailscale を PC とスマホに入れて、同じアカウントでログインする。管理画面（https://console.tailscale.com/admin/dns ）で MagicDNS と HTTPS 証明書を有効にする。
+   - **注意**: HTTPS を有効にすると、PC の名前と tailnet の名前が証明書の公開記録（Certificate Transparency）に載る。PC の名前に本名などが入っていたら、先に Tailscale 上の名前を変える。
+4. PC（Windows の PowerShell）で `tailscale serve --bg 8090` … `https://<PC名>.<tailnet名>.ts.net` が `127.0.0.1:8090` につながる（tailnet の中だけ。インターネットには出ない）。再起動後も続く。確認は `tailscale serve status`、やめるときは `tailscale serve reset`。
 5. アプリの「設定」→「同期」に、その URL と `SYNC_TOKEN` を入れて「保存して同期」。
 
 WSL から Docker Desktop を使うときは `DOCKER="/mnt/c/Program Files/Docker/Docker/resources/bin/docker.exe" sh scripts/tools.sh ...`。
