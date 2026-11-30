@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">StudyScope</string>
+    <string name="timer_channel_name">ストップウォッチ</string>
+</resources>
