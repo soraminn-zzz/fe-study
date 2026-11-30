@@ -13,7 +13,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class StudyScopeApp : Application() {
@@ -33,10 +32,9 @@ class StudyScopeApp : Application() {
                 else TimerNotifier.show(this@StudyScopeApp, timer)
             }
         }
-        // 記録が変わったらウィジェットを描き直す（最初の1回は起動時の読み込みなので飛ばす）。
+        // 起動時と、記録が変わったときにウィジェットを描き直す（起動時も描き直すのは、アプリの外でデータが変わることがあるため）。
         appScope.launch {
             combine(repository.sessions, repository.problemLogs, repository.runningTimer) { _, _, _ -> }
-                .drop(1)
                 .debounce(500)
                 .collect { StudyWidget().updateAll(this@StudyScopeApp) }
         }
