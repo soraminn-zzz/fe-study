@@ -56,7 +56,16 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.work.runtime.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // JVM のテストでは android.jar の org.json が中身のないスタブなので、本物を入れる
+    testImplementation(libs.org.json)
+}
+
+// 本物のサーバーとの結合テスト（SyncIntegrationTest）は -PsyncTestUrl=... -PsyncTestToken=... を付けたときだけ動く。
+tasks.withType<Test>().configureEach {
+    providers.gradleProperty("syncTestUrl").orNull?.let { systemProperty("syncTestUrl", it) }
+    providers.gradleProperty("syncTestToken").orNull?.let { systemProperty("syncTestToken", it) }
 }

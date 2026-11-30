@@ -1,6 +1,8 @@
 package io.github.soraminnzzz.studyscope.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import java.util.UUID
 
 class StudyRepository(
@@ -11,6 +13,9 @@ class StudyRepository(
     val sessions: Flow<List<StudySession>> = db.sessions().observeAll()
     val problemLogs: Flow<List<ProblemLog>> = db.problems().observeAll()
     val runningTimer: Flow<RunningTimer?> = prefs.runningTimer
+
+    /** サーバーにまだ送っていない記録の数。 */
+    val dirtyCount: Flow<Int> = combine(db.sessions().observeDirtyCount(), db.problems().observeDirtyCount()) { a, b -> a + b }
 
     fun now(): Long = clock()
 
@@ -46,11 +51,43 @@ class StudyRepository(
 
     suspend fun deleteSession(id: String) {
         val s = db.sessions().get(id) ?: return
-        db.sessions().upsert(s.copy(deleted = true, updatedAt = clock()))
+        db.sessions().upsert(s.copy(deleted = true, updatedAt = clock(), dirty = true))
     }
 
     suspend fun deleteProblemLog(id: String) {
         val l = db.problems().get(id) ?: return
-        db.problems().upsert(l.copy(deleted = true, updatedAt = clock()))
+        db.problems().upsert(l.copy(deleted = true, updatedAt = clock(), dirty = true))
+    }
+
+    // ---- 同期 ----
+
+    suspend fun dirtySessions(): List<StudySession> = db.sessions().dirty()
+    suspend fun dirtyProblemLogs(): List<ProblemLog> = db.problems().dirty()
+
+    /** 送れた記録を送信済みにする（送っている間に書き換えられたものは未送信のまま）。 */
+    suspend fun markSent(sessions: List<StudySession>, logs: List<ProblemLog>) = db.withTransaction {
+        sessions.forEach { db.sessions().markClean(it.id, it.updatedAt) }
+        logs.forEach { db.problems().markClean(it.id, it.updatedAt) }
+    }
+
+    /** サーバーから来た記録を取り込む。端末の方が新しい（updatedAt が大きい・同じ）ものはそのまま。 */
+    suspend fun applyRemote(sessions: List<StudySession>, logs: List<ProblemLog>) = db.withTransaction {
+        for (r in sessions) {
+            val local = db.sessions().get(r.id)
+            if (local == null || r.updatedAt > local.updatedAt) db.sessions().upsert(r.copy(dirty = false))
+        }
+        for (r in logs) {
+            val local = db.problems().get(r.id)
+            if (local == null || r.updatedAt > local.updatedAt) db.problems().upsert(r.copy(dirty = false))
+        }
+    }
+
+    /** サーバーのデータが消えたときなどに、端末の記録を全部送り直す。 */
+    suspend fun resendAll() {
+        db.withTransaction {
+            db.sessions().markAllDirty()
+            db.problems().markAllDirty()
+        }
+        prefs.setCursor(0)
     }
 }

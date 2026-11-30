@@ -19,3 +19,7 @@ captures/
 # OS
 .DS_Store
 Thumbs.db
+
+# server
+/server/.cache/
+/server/.env

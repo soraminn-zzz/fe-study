@@ -10,13 +10,13 @@
 - **設定**: 試験日（「試験まで◯日」を表示）。
 - **ウィジェット（4×2）**: 上に今日の勉強時間と開始／停止。下に直近7日の学習時間・問題数・正答率を色分けした1つのグラフと、右に色の説明（合計と前の7日との比較）。停止を押すとアプリが開き、すぐ時間を保存して問題数を聞く。
 
-記録は端末内（Room）に保存する。サーバーとの同期は今後追加する。
+記録は端末内（Room）に保存し、設定すると自宅 PC のサーバーと同期する（記録の直後と15分ごと。オフラインのときはつながってから）。
 
 ## 構成
 
 - `app/`: Android アプリ（Kotlin、Jetpack Compose、Room、DataStore）。グラフは Compose の Canvas で描画。
   - `analytics/Analytics.kt`: 期間の集計と前期間比（Android に依存しない。`app/src/test` に単体テスト）
-- `server/`: 同期用 API サーバー（Go、PostgreSQL）。未作成。
+- `server/`: 同期用 API サーバー（Go、PostgreSQL、Docker Compose）。使い方は `server/README.md`。
 
 ## ビルド
 

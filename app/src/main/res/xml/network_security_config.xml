@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  通信は HTTPS が基本（tailscale serve が *.ts.net の証明書を用意する）。
+  Tailscale の名前（*.ts.net）だけは http も許す: Tailscale の通信路（WireGuard）自体が暗号化されているため。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">ts.net</domain>
+    </domain-config>
+</network-security-config>

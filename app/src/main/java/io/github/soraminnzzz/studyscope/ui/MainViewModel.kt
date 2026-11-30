@@ -12,6 +12,9 @@ import io.github.soraminnzzz.studyscope.analytics.analyze
 import io.github.soraminnzzz.studyscope.data.ProblemLog
 import io.github.soraminnzzz.studyscope.data.RunningTimer
 import io.github.soraminnzzz.studyscope.data.StudySession
+import io.github.soraminnzzz.studyscope.data.SyncConfig
+import io.github.soraminnzzz.studyscope.data.SyncStatus
+import io.github.soraminnzzz.studyscope.sync.Syncer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,7 @@ import java.time.ZoneId
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as StudyScopeApp).repository
+    private val syncer = (app as StudyScopeApp).syncer
     private val sharing = SharingStarted.WhileSubscribed(5_000)
 
     val period = MutableStateFlow(Period.DAYS_7)
@@ -46,6 +50,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val sessions: StateFlow<List<StudySession>> = repo.sessions.stateIn(viewModelScope, sharing, emptyList())
     val problemLogs: StateFlow<List<ProblemLog>> = repo.problemLogs.stateIn(viewModelScope, sharing, emptyList())
     val examDate: StateFlow<LocalDate?> = repo.prefs.examDate.stateIn(viewModelScope, sharing, null)
+    val syncConfig: StateFlow<SyncConfig?> = repo.prefs.syncConfig.stateIn(viewModelScope, sharing, null)
+    val syncStatus: StateFlow<SyncStatus?> = repo.prefs.syncStatus.stateIn(viewModelScope, sharing, null)
+    val dirtyCount: StateFlow<Int> = repo.dirtyCount.stateIn(viewModelScope, sharing, 0)
+    val syncing = MutableStateFlow(false)
 
     private val ticker = flow {
         while (true) {
@@ -88,4 +96,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteSession(id: String) = viewModelScope.launch { repo.deleteSession(id) }
     fun deleteProblemLog(id: String) = viewModelScope.launch { repo.deleteProblemLog(id) }
     fun setExamDate(date: LocalDate?) = viewModelScope.launch { repo.prefs.setExamDate(date) }
+
+    fun setSyncConfig(config: SyncConfig?) = viewModelScope.launch {
+        repo.prefs.setSyncConfig(config)
+        if (config != null) syncNow()
+    }
+
+    fun syncNow() = viewModelScope.launch {
+        if (syncing.value) return@launch
+        syncing.value = true
+        try {
+            syncer.syncOnce()
+        } finally {
+            syncing.value = false
+        }
+    }
+
+    fun resendAll() = viewModelScope.launch {
+        repo.resendAll()
+        syncNow()
+    }
 }
