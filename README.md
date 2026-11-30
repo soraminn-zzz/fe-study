@@ -23,3 +23,11 @@
 - Android Studio 2025.3.4 (Panda 4) 以降。AGP 9.2、Glance 1.2、compileSdk 37.1、minSdk 26。
 - Android Studio でこのフォルダを開いて実行する。
 - WSL から: `scripts/gradlew.sh :app:testDebugUnitTest :app:assembleDebug`（Windows 側の Gradle と Android Studio 付属の JDK を使う）。
+- 正式版: `scripts/gradlew.sh :app:assembleRelease` → `app/build/outputs/apk/release/app-release.apk`（R8 で縮小）。署名にはリポジトリ直下の `keystore.properties`（コミットしない）が要る:
+  ```
+  storeFile=<.jks のパス>
+  storePassword=...
+  keyAlias=...
+  keyPassword=...
+  ```
+  ないときは署名なしの APK になる。
