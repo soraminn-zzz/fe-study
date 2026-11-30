@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">StudyScope</string>
     <string name="timer_channel_name">ストップウォッチ</string>
-    <string name="widget_description">今日の勉強時間と、直近7日の推移</string>
+    <string name="widget_description">直近7日の学習時間・問題数・正答率</string>
 </resources>
