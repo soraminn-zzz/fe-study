@@ -1,0 +1,21 @@
+# secrets
+.env
+*.keystore
+*.jks
+local.properties
+
+# Android / Gradle
+.gradle/
+build/
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Go
+/server/bin/
+
+# OS
+.DS_Store
+Thumbs.db
